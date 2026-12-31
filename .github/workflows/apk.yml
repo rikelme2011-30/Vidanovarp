@@ -1,0 +1,106 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Criar app
+        run: |
+          mkdir -p app/src/main/java/com/vidanova/rp
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.0' }
+          android {
+              namespace 'com.vidanova.rp'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.vidanova.rp'
+                  minSdk 24
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <queries>
+              <intent>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+              </intent>
+            </queries>
+            <application android:label="VIDA NOVA RP" android:theme="@android:style/Theme.Material.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/vidanova/rp/MainActivity.java <<'EOF'
+          package com.vidanova.rp;
+          import android.app.Activity;
+          import android.content.*;
+          import android.content.pm.ResolveInfo;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.widget.*;
+
+          public class MainActivity extends Activity {
+              static final String IP = "51.75.58.35:16398";
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  LinearLayout tela = new LinearLayout(this);
+                  tela.setOrientation(LinearLayout.VERTICAL);
+                  tela.setGravity(Gravity.CENTER);
+                  TextView titulo = new TextView(this);
+                  titulo.setText("VIDA NOVA RP\n" + IP);
+                  titulo.setTextSize(26);
+                  titulo.setGravity(Gravity.CENTER);
+                  Button jogar = new Button(this);
+                  jogar.setText("JOGAR");
+                  jogar.setOnClickListener(v -> jogar());
+                  tela.addView(titulo);
+                  tela.addView(jogar);
+                  setContentView(tela);
+              }
+
+              void jogar() {
+                  ClipboardManager c = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                  c.setPrimaryClip(ClipData.newPlainText("IP", IP));
+                  Intent busca = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                  for (ResolveInfo r : getPackageManager().queryIntentActivities(busca, 0)) {
+                      String nome = r.loadLabel(getPackageManager()).toString().toLowerCase();
+                      if (nome.contains("unity") && nome.contains("samp")) {
+                          Toast.makeText(this, "IP copiado", Toast.LENGTH_LONG).show();
+                          startActivity(new Intent(busca)
+                              .setClassName(r.activityInfo.packageName, r.activityInfo.name)
+                              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                          return;
+                      }
+                  }
+                  Toast.makeText(this, "IP copiado, mas não achei o SAMP UNITY", Toast.LENGTH_LONG).show();
+              }
+          }
+          EOF
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vida-nova-rp
+          path: app/build/outputs/apk/debug/app-debug.apk
